@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function teacher() { return request.auth != null && request.auth.uid == 'SUBSTITUA_PELO_UID_DA_PROFESSORA'; }
+  function score(n) { return n is int && n >= 1 && n <= 5; }
+  match /gameMetrics/{doc} {
+   allow read: if teacher();
+   allow create: if request.auth != null
+     && request.auth.token.firebase.sign_in_provider == 'anonymous'
+     && request.resource.data.uid == request.auth.uid
+     && request.resource.data.game in ['fracoes','escape']
+     && request.resource.data.attempt is string && request.resource.data.attempt.size() <= 80
+     && request.resource.data.attempt.matches('^[A-Za-z0-9-]+$')
+     && request.resource.data.at == request.time
+     && doc == request.auth.uid + '_' + request.resource.data.game + '_' + request.resource.data.attempt + '_' + request.resource.data.event
+     && (
+      (request.resource.data.event in ['access','finish'] && request.resource.data.keys().hasOnly(['uid','game','event','attempt','at']))
+      || (request.resource.data.event == 'start' && request.resource.data.keys().hasOnly(['uid','game','event','attempt','at','mode']) && request.resource.data.mode in ['individual','equipe'])
+      || (request.resource.data.event == 'review' && request.resource.data.keys().hasOnly(['uid','game','event','attempt','at','experience','liking','replay','difficulty']) && score(request.resource.data.experience) && score(request.resource.data.liking) && score(request.resource.data.difficulty) && request.resource.data.replay is int && request.resource.data.replay >= 1 && request.resource.data.replay <= 3)
+     );
+   allow update, delete: if false;
+  }
+ }
+}
